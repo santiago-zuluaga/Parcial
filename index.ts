@@ -1,130 +1,164 @@
-import express from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
+import cors from "cors";
 import axios from "axios";
 
-type Team = {
+type LD = {
   id: number;
-  name: string;
-  city: string;
-  titles: number;
+  filmName: string;
+  rotationType: "CAV" | "CLV";
+  region: string;
+  lengthMinutes: number;
+  videoFormat: "NTSC" | "PAL";
 };
 
-/*
-express → para crear la API REST.
+let laserDiscs: LD[] = [
+  {
+    id: 1,
+    filmName: "Star Wars IV",
+    rotationType: "CAV",
+    region: "USA",
+    lengthMinutes: 121,
+    videoFormat: "NTSC",
+  },
 
-axios → para el cliente que hará las llamadas HTTP.
-
-Team → define la estructura de cada equipo de baloncesto.
-*/
-
-// Array inicial de equipos
-let teams: Team[] = [
-  { id: 1, name: "Lakers", city: "Los Angeles", titles: 17 },
-  { id: 2, name: "Celtics", city: "Boston", titles: 17 },
+  {
+    id: 2,
+    filmName: "El viaje de chihiro",
+    rotationType: "CLV",
+    region: "Japan",
+    lengthMinutes: 125,
+    videoFormat: "PAL",
+  },
 ];
 
-// Crear servidor Express
+//server
+
 const app = express();
-app.use(express.json()); // Para poder leer JSON en el body
+const port = 3000;
 
-// Arrancar servidor
-const PORT = 3000;
-app.listen(PORT, () => {
-  console.log(`Servidor corriendo en http://localhost:${PORT}`);
-});
+app.use(cors());
+app.use(express.json());
 
-/*
-teams → array que almacenará todos los equipos en memoria.
+// manejo de errores
 
-app.use(express.json()) → permite que Express lea JSON enviado en POST.
-
-app.listen(PORT) → arranca el servidor en el puerto 3000.
-*/
-
-// GET /teams → Listar todos los equipos
-app.get("/teams", (req, res) => {
-  res.json(teams);
-});
-
-// GET /teams/:id → Mostrar un equipo por su ID
-app.get("/teams/:id", (req, res) => {
-  const id = Number(req.params.id);
-  const team = teams.find(t => t.id === id);
-  if (!team) {
-    return res.status(404).json({ message: "Equipo no encontrado" });
-  }
-  res.json(team);
-});
-
-// POST /teams → Crear un nuevo equipo
-app.post("/teams", (req, res) => {
-  const { name, city, titles } = req.body;
-  const newTeam: Team = {
-    id: Date.now(), // Genera un ID único simple
-    name,
-    city,
-    titles
+const errorHandler = (
+    err: Error,
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ) => {
+    console.error(err.stack);
+    res
+        .status(500).send({ error: err.message });
   };
-  teams.push(newTeam);
-  res.status(201).json(newTeam);
+
+// endpoints
+
+app.get ("/", (req: Request, res: Response) => {
+  res.send("base de datos de LaserDiscs operativo");
+})
+
+app.get("/ld", (req: Request, res: Response) => {
+  res
+    .json(laserDiscs);
 });
 
-// DELETE /teams/:id → Eliminar un equipo
-app.delete("/teams/:id", (req, res) => {
+app.get("/ld/:id", (req: Request, res: Response) => {
   const id = Number(req.params.id);
-  const index = teams.findIndex(t => t.id === id);
-  if (index === -1) {
-    return res.status(404).json({ message: "Equipo no encontrado" });
-  }
-  const deletedTeam = teams.splice(index, 1)[0];
-  res.json(deletedTeam);
+  const ld = laserDiscs.find((ld) => ld.id === id);
+  return ld
+    ? res.json(ld)
+    : res.status(404).json({ message: "Equipo no encontrado" });
 });
 
-/*
-GET /teams → devuelve todo el array teams.
+app.post("/ld", (req: Request, res: Response) => {
+  try {
+    const { filmName, rotationType, region, lengthMinutes, videoFormat } =
+      req.body;
+    const newLD: LD = {
+      id: Date.now(),
+      filmName,
+      rotationType,
+      region,
+      lengthMinutes,
+      videoFormat,
+    };
+    laserDiscs.push(newLD);
+    res.status(201).json(newLD);
+  } catch (err: any) {
+    res
+      .status(500)
+      .json({ error: "Error al crear el disco", detail: err.message });
+  }
+});
 
-GET /teams/:id → busca por ID; si no existe devuelve 404.
+app.delete("/ld/:id", (req: Request, res: Response) => {
+    try {
+    const id = Number(req.params.id);
+    const index = laserDiscs.findIndex((ld) => ld.id === id);
+    if (index === -1)
+      return res
+                .status(404).json({ message: "Disco no encontrado" });
 
-POST /teams → recibe name, city y titles en el body, genera ID único y lo agrega al array.
+    const deletedLD = laserDiscs.splice(index, 1)[0];
+    res
+        .json(deletedLD);
+  } catch (err: any) {
+    res
+      .status(500)
+      .json({ error: "Error al eliminar el disco", detail: err.message });
+  }
+});
 
-DELETE /teams/:id → busca por ID y elimina el equipo; si no existe devuelve 404.
-*/
+// si no se encuentra la ruta
+app.use((req: Request, res: Response) => {
+  res
+    .status(404).json({ error: "Ruta no encontrada" });
+});
 
-// Función para probar la API
+app.use(errorHandler);
+
+app.listen(port, () => {
+  console.log(`Servidor LaserDisc en http://localhost:${port}`);
+});
+
+// Axios
+
 async function testApi() {
-  await new Promise(resolve => setTimeout(resolve, 1000)); // espera 1 segundo
+  await new Promise((resolve) => setTimeout(resolve, 1000));
 
-  console.log("===== LISTA INICIAL DE EQUIPOS =====");
-  let response = await axios.get<Team[]>("http://localhost:3000/teams");
+  console.log(" LaserDiscs API iniciales ");
+  let response = await axios.get<LD[]>("http://localhost:3000/ld");
   console.log(response.data);
 
-  console.log("===== CREANDO NUEVO EQUIPO =====");
-  const newTeam = { name: "Bulls", city: "Chicago", titles: 6 };
-  let postResponse = await axios.post<Team>("http://localhost:3000/teams", newTeam);
+  console.log("Nuevo LaserDisc");
+  const nuevoDisco = {
+    filmName: "Star Wars IV",
+    rotationType: "CAV" as const,
+    region: "UK",
+    lengthMinutes: 121,
+    videoFormat: "PAL" as const,
+  };
+  const postRes = await axios.post<LD>("http://localhost:3000/ld", nuevoDisco);
+  console.log(postRes.data);
 
-  console.log("===== LISTA DESPUÉS DE AGREGAR =====");
-  response = await axios.get<Team[]>("http://localhost:3000/teams");
+  console.log("Lista actualizada");
+  response = await axios.get<LD[]>("http://localhost:3000/ld");
   console.log(response.data);
 
-  console.log("===== ELIMINANDO NUEVO EQUIPO =====");
-  const newId = response.data.find(t => t.name === "Bulls")?.id;
+  console.log("Disco eliminado");
+  const newId = response.data.find((ld) => ld.filmName === "Star Wars IV")?.id;
   if (newId) {
-    await axios.delete(`http://localhost:3000/teams/${newId}`);
+    await axios.delete(`http://localhost:3000/ld/${newId}`);
   }
 
-  console.log("===== LISTA FINAL =====");
-  response = await axios.get<Team[]>("http://localhost:3000/teams");
+  console.log("Lista final");
+  response = await axios.get<LD[]>("http://localhost:3000/ld");
   console.log(response.data);
 }
 
-// Llamamos a la función para probar la API
 testApi();
-
-/*
-Qué hace cada parte:
-1.  Espera 1 segundo para asegurar que el servidor está corriendo.
-2.  Obtiene todos los equipos (GET /teams) y los muestra.
-3.  Crea un nuevo equipo (POST /teams).
-4.  Vuelve a listar los equipos para confirmar que el nuevo equipo fue agregado.
-5.  Elimina ese equipo (DELETE /teams/:id).
-6.  Lista los equipos finales para confirmar la eliminación.
-*/
